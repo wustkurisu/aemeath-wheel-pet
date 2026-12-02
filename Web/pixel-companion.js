@@ -18,6 +18,7 @@
   const visitArrivalSeconds = .6;
   const vanishSeconds = .27;
   const maxStep = .1;
+  const idleMotion = Object.freeze({ brake: 0, upshift: 0, coast: 0, sleepy: false });
 
   function loadArt() {
     return new Promise((resolve, reject) => {
@@ -71,6 +72,10 @@
       holder.addChild(graphic);
       return graphic;
     });
+    const bubble = new PIXI.Graphics();
+    bubble.lineStyle(1, 0xe4ccff, .8).beginFill(0xc4adfd, .42).drawCircle(0, 0, 4.6).endFill();
+    bubble.beginFill(0xfcf4ff, .75).drawCircle(-1, -1.2, 1.2).endFill();
+    holder.addChild(bubble);
     holder.addChild(sprite);
 
     let random;
@@ -117,23 +122,35 @@
       }
     }
 
-    function draw() {
+    function draw(motion = idleMotion) {
       const region = atPerch ? perch : regions[slot];
       const progress = elapsed / duration;
       const turn = phase === "arrive" || phase === "vanish";
       let x = spot.x;
       let y = spot.y;
       let alpha = 1;
+      let tilt = 0;
       if (phase === "arrive") {
         const remaining = 1 - ease(progress);
         x += region.entryX * remaining;
         y += region.entryY * remaining;
         alpha = 1 - remaining;
+        tilt = -.31 * (Math.sign(region.entryX) || 1) * remaining;
       } else if (phase === "hover") {
         const strength = Math.min(elapsed / .2, (duration - elapsed) / .2, 1);
         const amplitude = atPerch ? .55 : 1;
         x += Math.sin(elapsed * 2 + hoverSeed) * 2.1 * strength * amplitude;
         y += Math.sin(elapsed * 5 + hoverSeed) * 3.4 * strength * amplitude;
+        if (motion.brake > .01) {
+          y += 8 * motion.brake;
+          tilt = .32 * motion.brake;
+        } else if (motion.upshift > .01) {
+          y -= 11 * motion.upshift;
+          tilt = -.14 * motion.upshift;
+        } else {
+          x += 8 * motion.coast * Math.sin(elapsed * 3.5 + hoverSeed);
+          tilt = .17 * motion.coast * Math.cos(elapsed * 3.5 + hoverSeed);
+        }
       } else if (phase === "vanish") {
         const drift = ease(progress);
         x = (departure?.x ?? x) + region.entryX * .42 * drift;
@@ -144,7 +161,15 @@
       }
       sprite.visible = alpha > 0;
       sprite.alpha = alpha;
+      sprite.rotation = tilt;
       sprite.position.set(Math.round(x), Math.round(y));
+      bubble.visible = phase === "hover" && motion.sleepy;
+      if (bubble.visible) {
+        const drift = (elapsed / 1.18) % 1;
+        bubble.position.set(x + 15 + 7 * drift, y - 13 - 13 * drift);
+        bubble.scale.set(.55 + drift * .58);
+        bubble.alpha = Math.sin(Math.PI * drift) * .85;
+      }
 
       const burst = turn ? Math.sin(progress * Math.PI) * .7 : 0;
       const spread = phase === "arrive" ? 27 - progress * 11 : 16 + progress * 11;
@@ -180,7 +205,7 @@
       holder,
       reset,
       get perched() { return atPerch && sprite.alpha > .55; },
-      update(dt, visiting = false) {
+      update(dt, visiting = false, motion = idleMotion) {
         if (visiting !== visitRequested) {
           visitRequested = visiting;
           if (atPerch !== visitRequested && phase === "wait") {
@@ -198,7 +223,7 @@
           elapsed -= duration;
           nextPhase();
         }
-        draw();
+        draw(motion);
       }
     };
   };

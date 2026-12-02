@@ -16,7 +16,6 @@ const handParts = new Set(["Part49", "Part52"]);
 const controllerParts = new Set(["Part4", "Part8"]);
 const eyeGuideMeshes = new Set(["ArtMesh117", "ArtMesh130"]);
 const violet = 0x373047;
-const lavender = 0xc3a0f6;
 const throttleColor = 0x8be9cc;
 const brakeColor = 0xfd86a6;
 const hubStar = [0, -12, 3.6, -3.6, 12, 0, 3.6, 3.6, 0, 12, -3.6, 3.6, -12, 0, -3.6, -3.6];
@@ -24,6 +23,8 @@ const rpmLedColors = [0x93eddf, 0x93eddf, 0x93eddf, 0x93eddf, 0xffda84,
   0xffda84, 0xffda84, 0xff88ab, 0xff88ab, 0xff88ab];
 const reactions = new DriverReactions(preview ? () => .5 : Math.random);
 const details = new DriverDetails();
+const expressions = new DriverExpressions();
+const rpmStar = new WheelRpmStar();
 let input = {};
 const shiftPulse = { down: 0, up: 0 };
 let demoGear = 3;
@@ -37,20 +38,26 @@ host?.addEventListener("message", ({ data }) => {
   if (data.frame.connected !== input.connected) {
     reactions.reset();
     details.reset();
+    expressions.reset();
   }
   // Arm on a connected wheel frame so a paddle held during startup cannot shift.
   if (data.frame.connected && (input.connected || preview)) {
     if (data.frame.shiftDown && !input.shiftDown) {
-      if (demoGear > -1) details.trigger("down", .7);
+      const changed = demoGear > -1;
+      if (changed) details.trigger("down", .7);
+      details.trigger(changed ? "dashDown" : "gearLimit", .17);
       demoGear = Math.max(-1, demoGear - 1);
       shiftPulse.down = performance.now() + 170;
       reactions.shift(-1);
+      expressions.shift(-1, demoGear, changed);
     }
     if (data.frame.shiftUp && !input.shiftUp) {
       const previousGear = demoGear;
       demoGear = Math.min(6, demoGear + 1);
+      details.trigger(demoGear !== previousGear ? "dashUp" : "gearLimit", .17);
       shiftPulse.up = performance.now() + 170;
       reactions.shift(demoGear - previousGear);
+      expressions.shift(1, demoGear, demoGear !== previousGear);
     }
   }
   input = data.frame;
@@ -63,7 +70,7 @@ function smoothstep(value) {
 
 function steeringLean(steering) {
   const travel = smoothstep((Math.abs(steering) - .025) / .58);
-  return Math.sign(steering) * travel * 4.2 * radians;
+  return Math.sign(steering) * travel * 12 * radians;
 }
 
 function gripPlacement(angle, screenRight) {
@@ -142,10 +149,6 @@ function wheelArt(cockpit) {
   rim.beginFill(0x272134);
   rim.drawRoundedRect(-22, -21, 44, 42, 10);
   rim.endFill();
-  rim.lineStyle(0);
-  rim.beginFill(lavender);
-  rim.drawPolygon(hubStar);
-  rim.endFill();
   rim.lineStyle(1.2, 0xffe3f4);
   rim.beginFill(0xe8a6cf).drawRoundedRect(-8, -70, 16, 11, 3).endFill();
   rim.lineStyle(0);
@@ -153,19 +156,40 @@ function wheelArt(cockpit) {
   for (const x of [-47, -35, 35, 47]) rim.drawCircle(x, 1, 3.5);
   rim.endFill();
   const setRpmLights = rpmBarArt(rim);
+  const halo = new PIXI.Graphics();
+  halo.beginFill(0xffffff, .22).drawCircle(0, 0, 19).endFill();
+  halo.beginFill(0xffffff, .26).drawCircle(0, 0, 14).endFill();
+  const star = new PIXI.Graphics();
+  star.beginFill(0xffffff).drawPolygon(hubStar).endFill();
+  const flashes = new PIXI.Graphics();
+  rim.addChild(halo, star, flashes);
   cockpit.addChild(holder);
   return {
     holder,
-    update(angle, throttle, brake, celebration, rpmLights) {
+    update(angle, throttle, brake, rpmLights) {
       rim.rotation = lights.rotation = angle;
       setRpmLights(rpmLights);
       lights.clear();
-      if (celebration > .01) {
-        lights.beginFill(0xd7b4ff, .14 * celebration).drawCircle(0, 0, 15).endFill();
-        lights.beginFill(0xffefff, .92 * celebration).drawPolygon(hubStar).endFill();
-      }
       if (brake > .01) lights.beginFill(brakeColor, brake).drawCircle(-15, 14, 2.5).endFill();
       lights.beginFill(throttleColor, .48 + .52 * throttle).drawCircle(15, 14, 2.5).endFill();
+    },
+    updateStar(signal, celebration, sync, shiftUp, shiftDown, center) {
+      const cheer = signal.active ? 0 : celebration;
+      star.tint = cheer > .35 ? 0xffeaff : signal.color;
+      star.alpha = signal.light;
+      halo.tint = star.tint;
+      halo.alpha = Math.max(signal.glow, cheer * .58);
+      const active = sync + shiftUp + shiftDown + center > .025;
+      if (!active && !flashes.visible) return;
+      flashes.visible = active;
+      flashes.clear();
+      if (sync > .01) flashes.lineStyle(1.6, 0xaff8ec, sync * .85)
+        .drawRoundedRect(-22, -21, 44, 42, 10);
+      const shift = Math.max(shiftUp, shiftDown);
+      if (shift > .01) flashes.lineStyle(1.7, shiftUp >= shiftDown ? throttleColor : brakeColor, shift)
+        .moveTo(-10, 15).lineTo(10, 15);
+      if (center > .01) flashes.lineStyle(1.65, 0xffe3f4, center)
+        .drawRoundedRect(-10, -72, 20, 15, 4);
     }
   };
 }
@@ -334,21 +358,23 @@ function shiftArt() {
       display.position.set(wheelCenter.x - distanceFromHub * Math.sin(angle),
         wheelCenter.y + distanceFromHub * Math.cos(angle));
     },
-    update(down, up, gear) {
+    update(down, up, gear, limit) {
       blades.clear();
       paddle(-1, down, brakeColor);
       paddle(1, up, throttleColor);
       const active = Math.max(down, up) > .15;
       const glow = down > up ? brakeColor : throttleColor;
+      const gearColor = gear === -1 ? 0xffc1a3 : gear === 0 ? 0xa1e7dc : 0xf1d9ff;
       const label = gear === -1 ? "R1" : gear === 0 ? "N" : String(gear);
       const halfWidth = label.length > 1 ? 12.5 : 9.5;
       gauge.clear();
-      gauge.lineStyle(1.1, active ? glow : 0x8e6ea0);
+      gauge.lineStyle(1.1 + limit, limit > .12 ? 0xffb99c : active ? glow : gear < 1 ? gearColor : 0x8e6ea0);
       gauge.beginFill(0x211a2c);
       gauge.drawRoundedRect(-halfWidth, -9, halfWidth * 2, 18, 4);
       gauge.endFill();
       numeral.text = label;
-      numeral.style.fill = active ? glow : 0xf1d9ff;
+      numeral.style.fill = limit > .12 ? 0xffc39c : active ? glow : gearColor;
+      display.scale.set(1 + .11 * limit);
     }
   };
 }
@@ -388,11 +414,11 @@ function configureModel(pet, state) {
     if (clock > blinkTime + .18) blinkTime = clock + 2.6 + Math.sin(clock) * .8;
     const blink = Math.max(0, 1 - Math.abs(clock - blinkTime) / .115);
     const wake = details.pulse("wake");
-    const eyeOpening = (1 - blink) * (1 - .16 * reactions.focus - details.drowsy
-      + .085 * wake + .12 * details.lift);
-    set("ParamEyeLOpen", eyeOpening);
-    set("ParamEyeROpen", eyeOpening);
-    set("Param4", .75 * reactions.smile + .36 * details.pulse("exit", .15, .58));
+    const eyeOpening = 1 - .16 * reactions.focus - details.drowsy + .085 * wake + .12 * details.lift;
+    const face = expressions.pose;
+    set("ParamEyeLOpen", (1 - blink) * (eyeOpening + face.eyes + face.split));
+    set("ParamEyeROpen", (1 - blink) * (eyeOpening + face.eyes - face.split));
+    set("Param4", .75 * reactions.smile + .36 * details.pulse("exit", .15, .58) + face.smile);
     // In this model the breath parameter controls visibility of the hair meshes.
     set("ParamBreath", 0);
     set("shoubin2", 1);
@@ -407,15 +433,15 @@ function configureModel(pet, state) {
     set("ParamAngleX", 6 * turn + 4 * lookRight);
     set("ParamAngleY", 4 * state.gas - 8 * state.brake - 3 * focus - 9 * nod + 2.4 * rebound
       - 4 * lookRight + 2.4 * details.pulse("launch") - 3 * details.pulse("down", .09, .3)
-      - 4 * land + 3.5 * details.lift - 6 * details.drowsy + 2.5 * wake);
+      - 4 * land + 3.5 * details.lift - 6 * details.drowsy + 2.5 * wake + face.pitch);
     set("ParamAngleZ", -1.5 * turn + 3.5 * lookRight
-      - 2.3 * details.reversalSide * details.pulse("reverse", .08, .38));
+      - 2.3 * details.reversalSide * details.pulse("reverse", .08, .38) + face.roll);
     set("ParamEyeBallX", .52 * turn + .62 * lookRight
-      + .17 * Math.sign(state.steering) * details.pulse("lock"));
-    set("ParamEyeBallY", -.2 * state.brake - .42 * lookRight - .30 * red);
+      + .17 * Math.sign(state.steering) * details.pulse("lock") + face.gazeX);
+    set("ParamEyeBallY", -.2 * state.brake - .42 * lookRight - .30 * red + face.gazeY);
     const normalMouth = .55 * state.gas + .22 * state.brake;
     set("ParamMouthOpenY", normalMouth + (.025 - normalMouth) * focus + .13 * nod + .1 * smile
-      + .24 * details.lift + .18 * details.pulse("sigh", .15, .57));
+      + .24 * details.lift + .18 * details.pulse("sigh", .15, .57) + face.mouth);
     set("CatParamStickShowLeftHand", 0);
     set("CatParamStickShowRightHand", 0);
   });
@@ -448,7 +474,7 @@ async function loadDriver(state) {
   } catch (error) {
     console.warn("Local model could not load", error);
   }
-  return defaultArt.pilot(reactions, details);
+  return defaultArt.pilot(reactions, details, expressions);
 }
 
 async function loadFigurine() {
@@ -513,30 +539,38 @@ async function start() {
     }
     if (preview || !document.hidden) {
       details.update(input, Math.min(.1, state.dt), companion.perched);
+      expressions.update(input, Math.min(.1, state.dt), reactions, details);
       const bounce = 2.8 * details.pulse("land", .075, .28) - 4.5 * details.lift
-        + 1.6 * details.pulse("exit", .15, .58);
+        + 1.6 * details.pulse("exit", .15, .58) + 3.6 * reactions.nod;
       driver.position.y = driverSeatPivot.y + bounce;
       suit.position.y = driverSeatPivot.y - wheelCenter.y + bounce;
       const poke = details.pulse("poke", .1, .48);
       figurine.position.y = 401 - 8 * poke;
       figurine.rotation = poke > 0 ? .14 * poke * Math.sin(22 * details.age("poke")) : 0;
-      accents.update(details, state.lean);
+      accents.update(details, state.lean, state.steering);
     }
     pilot.update(state, app.ticker.deltaMS);
     const angle = state.wheelAngle;
     const rpmLights = rpmLightCount(input.engineRpm, input.engineMaxRpm);
-    const current = `${angle}:${state.gas}:${state.brake}:${reactions.smile}:${rpmLights}`;
+    const current = `${angle}:${state.gas}:${state.brake}:${rpmLights}`;
     if (current !== lastWheel) {
       lastWheel = current;
-      wheel.update(angle, state.gas, state.brake, reactions.smile, rpmLights);
+      wheel.update(angle, state.gas, state.brake, rpmLights);
     }
+    rpmStar.update(input.engineRpm, input.engineMaxRpm, Math.min(.1, state.dt));
+    const dashUp = details.pulse("dashUp", .055, .34);
+    wheel.updateStar(rpmStar, reactions.smile, details.pulse("sync", .10, .57), dashUp,
+      details.pulse("dashDown", .055, .34), details.pulse("centerMark", .055, .40));
     if (angle !== lastAngle) {
       lastAngle = angle;
       gloves.update(gripPlacement(angle, false), gripPlacement(angle, true));
       shifter.positionDisplay(angle);
     }
-    footwell.update(state.gas, state.brake);
-    companion.update(state.dt, reactions.visiting || details.age("flag") < .43);
+    footwell.update(state.gas, state.brake, state.dt);
+    companion.update(state.dt, reactions.visiting || details.age("flag") < .43, {
+      brake: reactions.nod, upshift: dashUp, coast: details.pulse("sigh", .16, .61),
+      sleepy: reactions.idleTime > 8
+    });
     const now = performance.now();
     for (const [key, side] of [["shiftDown", "down"], ["shiftUp", "up"]]) {
       const target = Number(Boolean(input.connected && (input[key] || now < shiftPulse[side])));
@@ -544,10 +578,11 @@ async function start() {
       state[key] += (target - state[key]) * (1 - Math.exp(-rate * state.dt));
       if (Math.abs(target - state[key]) < .008) state[key] = target;
     }
-    const shift = `${state.shiftDown}:${state.shiftUp}:${demoGear}`;
+    const limit = details.pulse("gearLimit", .055, .29);
+    const shift = `${state.shiftDown}:${state.shiftUp}:${demoGear}:${limit}`;
     if (shift !== lastShift) {
       lastShift = shift;
-      shifter.update(state.shiftDown, state.shiftUp, demoGear);
+      shifter.update(state.shiftDown, state.shiftUp, demoGear, limit);
     }
     if (preview && ++sampleFrames === 36) {
       app.render();
@@ -562,6 +597,8 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     reactions.reset();
     details.reset();
+    expressions.reset();
+    rpmStar.reset();
   }
 });
 start().catch(error => {

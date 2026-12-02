@@ -12,6 +12,7 @@ class DriverReactions {
     this.focus = 0;
     this.brakeRiseTime = Infinity;
     this.brakeAt = -Infinity;
+    this.previousBrake = null;
     this.nod = 0;
     this.rebound = 0;
     this.lastUpshift = -Infinity;
@@ -62,14 +63,18 @@ class DriverReactions {
     } else {
       this.brakeRiseTime += dt;
       if (brake >= .8) {
-        if (this.brakeRiseTime <= .22) this.brakeAt = this.time;
+        const sudden = this.previousBrake !== null && brake - this.previousBrake >= .32;
+        if ((this.brakeRiseTime <= .22 || sudden) && this.brakeAge >= .45) this.brakeAt = this.time;
         this.brakeRiseTime = Infinity;
       }
     }
-    const age = this.time - this.brakeAt;
+    this.previousBrake = brake;
+    const age = this.brakeAge;
     this.nod = DriverReactions.pulse(age, .1, .26);
     this.rebound = DriverReactions.pulse(age - .21, .1, .23);
   }
+
+  get brakeAge() { return this.time - this.brakeAt; }
 
   endVisit() {
     if (this.idleTime > 0) this.nextVisit = 15 + 4 * this.random();

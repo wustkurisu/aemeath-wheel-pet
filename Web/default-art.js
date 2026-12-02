@@ -8,7 +8,7 @@
     graphic.beginFill(color).drawPolygon(points).endFill();
   }
 
-  function pilot(reactions, details) {
+  function pilot(reactions, details, expressions) {
     const holder = new PIXI.Container();
     holder.position.set(250, 229);
     const helmet = new PIXI.Graphics();
@@ -25,8 +25,8 @@
     helmet.beginFill(0xeab3d0).drawEllipse(-36, 17, 9, 4).drawEllipse(36, 17, 9, 4).endFill();
     const pin = new PIXI.Graphics();
     star(pin, 0, -56, 12, 4, 0xffebaa);
-    const eyes = new PIXI.Graphics();
-    holder.addChild(helmet, pin, eyes);
+    const features = new PIXI.Graphics();
+    holder.addChild(helmet, pin, features);
 
     let time = 0;
     return {
@@ -34,17 +34,33 @@
       update(state) {
         time += Math.min(state.dt, .05);
         const blink = Math.max(0, 1 - Math.abs(time % 3.7 - 1.6) / .11);
-        const opening = Math.max(.1, 1 - blink - .24 * reactions.focus - details.drowsy);
-        const gaze = 4 * state.steering + 3 * reactions.visitLook;
-        eyes.clear();
-        for (const x of [-24, 24]) {
-          eyes.beginFill(0x5d3e6a).drawEllipse(x + gaze, 2, 8, 13 * opening).endFill();
-          if (opening > .4) eyes.beginFill(0xffe5a6).drawCircle(x + gaze - 2, -1, 3).endFill();
+        const face = expressions.pose;
+        const opening = 1 - .24 * reactions.focus - details.drowsy + face.eyes;
+        const gaze = 4 * state.steering + 3 * reactions.visitLook + 6 * face.gazeX;
+        const gazeY = -4 * face.gazeY;
+        const smile = Math.max(0, reactions.smile + face.smile);
+        const mouth = Math.max(0, .1 * state.gas + face.mouth);
+        features.clear();
+        for (const side of [-1, 1]) {
+          const x = side * 24;
+          const eye = (1 - blink) * (opening - side * face.split);
+          if (eye < .13) {
+            features.lineStyle(2.6, 0x5d3e6a).moveTo(x - 8, -12)
+              .quadraticCurveTo(x, -18 - 3 * smile, x + 8, -12).lineStyle(0);
+          } else {
+            features.beginFill(0x5d3e6a).drawEllipse(x + gaze, -15 + gazeY, 8, 12 * eye).endFill();
+            if (eye > .4) features.beginFill(0xffe5a6).drawCircle(x + gaze - 2, -17 + gazeY, 3).endFill();
+          }
         }
-        eyes.lineStyle(2.5, 0x7b4266);
-        eyes.moveTo(-6, 23).quadraticCurveTo(0, 24 + 9 * reactions.smile, 6, 23);
+        if (mouth > .10) {
+          features.beginFill(0x7b4266).drawEllipse(0, 5, 5 + 3 * smile, 2 + 6 * mouth).endFill();
+        } else {
+          features.lineStyle(2.5, 0x7b4266).moveTo(-6, 4)
+            .quadraticCurveTo(0, 5 + 9 * smile, 6, 4);
+        }
         holder.x = 250 + 3 * state.steering;
-        holder.y = 229 + 4 * reactions.nod;
+        holder.y = 229 + 4 * reactions.nod - .48 * face.pitch;
+        holder.rotation = face.roll * Math.PI / 180;
       }
     };
   }

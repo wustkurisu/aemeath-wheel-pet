@@ -15,6 +15,7 @@ class DriverDetails {
     this.lastBend = 0;
     this.lastBendAt = -Infinity;
     this.reversalSide = 0;
+    this.centerReturnArmed = false;
     this.rest = 0;
     this.hardGas = 0;
     this.releaseArmed = false;
@@ -46,6 +47,7 @@ class DriverDetails {
       this.previous = null;
       this.cornerTime = this.centerTime = this.rest = this.hardGas = 0;
       this.cornerArmed = this.releaseArmed = false;
+      this.centerReturnArmed = false;
       this.lastBendAt = -Infinity;
       return;
     }
@@ -85,6 +87,11 @@ class DriverDetails {
   }
 
   updateCorner(degrees, dt) {
+    if (Math.abs(degrees) >= 28) this.centerReturnArmed = true;
+    if (Math.abs(degrees) <= 5 && this.centerReturnArmed) {
+      this.centerReturnArmed = false;
+      this.trigger("centerMark", .65);
+    }
     if (Math.abs(degrees) >= 52) {
       this.cornerTime += dt;
       if (this.cornerTime >= .3) this.cornerArmed = true;

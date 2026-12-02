@@ -134,7 +134,7 @@
     dot(ctx, bottomX - lowerHalf + 1, bottomY + 1, 2.6, "#655175");
   }
 
-  function shoeToe(ctx, boots, spec, index, position, amount) {
+  function shoeToe(ctx, boots, spec, index, position, amount, rebound) {
     const width = layout.toes[index];
     const x = lerp(position.topX, position.bottomX, .27);
     const y = lerp(position.topY, position.bottomY, .34);
@@ -142,8 +142,8 @@
     ctx.beginPath();
     ctx.rect(0, layout.toeClip, 500, 532 - layout.toeClip);
     ctx.clip();
-    ctx.translate(x, y);
-    ctx.rotate(-spec.direction * .075);
+    ctx.translate(x, y - 3.4 * rebound);
+    ctx.rotate(-spec.direction * (.075 + .08 * rebound));
     ctx.scale(1, 1 - .09 * amount);
     if (boots.naturalWidth) {
       const fx = boots.naturalWidth / 1254;
@@ -161,9 +161,16 @@
   function hud(ctx, amounts) {
     const y = layout.hudY;
     round(ctx, 143, y - 8, 214, 24, 6, "#261e34", "#6d5782", 1.1);
-    line(ctx, [[250, y - 3], [250, y + 12]], "#493958");
+    const both = amounts.every(amount => amount >= .32);
+    line(ctx, [[250, y - 3], [250, y + 12]], both ? "#dba0eb" : "#493958", both ? 2 : 1);
     pedals.forEach((spec, index) => {
       const x = 151 + index * 105;
+      const pressed = clamp((amounts[index] - .94) / .04);
+      if (pressed > 0) {
+        ctx.globalAlpha = .45 * pressed;
+        round(ctx, x - 4, y - 6, 99, 20, 4, null, spec.accent, 1.35);
+        ctx.globalAlpha = 1;
+      }
       if (index === 0) {
         ctx.beginPath();
         ctx.arc(x + 4, y, 3.7, 0, 2 * Math.PI);
@@ -186,7 +193,7 @@
     });
   }
 
-  function drawFootwell(ctx, boots, brake, throttle) {
+  function drawFootwell(ctx, boots, brake, throttle, rebounds) {
     const amounts = [brake, throttle];
     ctx.save();
     ctx.lineJoin = "round";
@@ -196,11 +203,25 @@
     pedals.forEach((spec, index) => {
       const current = pose(spec, index, amounts[index]);
       plate(ctx, spec, current, amounts[index]);
-      shoeToe(ctx, boots, spec, index, current, amounts[index]);
+      shoeToe(ctx, boots, spec, index, current, amounts[index], rebounds[index]);
     });
     integratedCover(ctx);
     hud(ctx, amounts);
     ctx.restore();
+  }
+
+  function shoeRebound() {
+    let pressed = false;
+    let age = .24;
+    return (amount, dt) => {
+      if (amount >= .34) pressed = true;
+      if (amount <= .12 && pressed) {
+        pressed = false;
+        age = 0;
+      }
+      age = Math.min(.24, age + dt);
+      return age < .24 ? Math.sin(Math.PI * age / .24) : 0;
+    };
   }
 
   window.makeLiveFootwell = async function makeLiveFootwell() {
@@ -220,17 +241,19 @@
     const texture = PIXI.Texture.from(canvas, { resolution });
     const sprite = new PIXI.Sprite(texture);
     sprite.position.set(bounds.x, bounds.y);
-    let lastGas;
-    let lastBrake;
-    function update(gas, brake) {
+    const brakeRebound = shoeRebound();
+    const gasRebound = shoeRebound();
+    let last;
+    function update(gas, brake, dt = 0) {
       gas = clamp(gas);
       brake = clamp(brake);
-      if (gas === lastGas && brake === lastBrake) return;
+      const rebounds = [brakeRebound(brake, dt), gasRebound(gas, dt)];
+      const frame = `${gas}:${brake}:${rebounds[0]}:${rebounds[1]}`;
+      if (frame === last) return;
       ctx.clearRect(bounds.x, bounds.y, bounds.width, bounds.height);
-      drawFootwell(ctx, boots, brake, gas);
+      drawFootwell(ctx, boots, brake, gas, rebounds);
       texture.baseTexture.update();
-      lastGas = gas;
-      lastBrake = brake;
+      last = frame;
     }
     update(0, 0);
     return { sprite, update };
