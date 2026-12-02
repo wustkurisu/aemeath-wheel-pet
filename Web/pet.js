@@ -281,8 +281,8 @@ function cockpitOrnaments(body, figurineTexture) {
     placeBadge([846, 3430, 175, 94], 151, 377, 26, -10 * radians);
   } else {
     const badges = new PIXI.Graphics();
-    badges.beginFill(0xd9bbef).drawStar(250, 420, 4, 9, 4, 0).endFill();
-    badges.beginFill(0xffdc94).drawStar(151, 377, 4, 9, 3, 0).endFill();
+    defaultArt.star(badges, 250, 420, 9, 4, 0xd9bbef);
+    defaultArt.star(badges, 151, 377, 9, 3, 0xffdc94);
     holder.addChild(badges);
   }
 

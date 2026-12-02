@@ -1,6 +1,13 @@
 (() => {
   "use strict";
 
+  function star(graphic, x, y, radius, inset, color) {
+    const points = [x, y - radius, x + inset, y - inset, x + radius, y,
+      x + inset, y + inset, x, y + radius, x - inset, y + inset,
+      x - radius, y, x - inset, y - inset];
+    graphic.beginFill(color).drawPolygon(points).endFill();
+  }
+
   function pilot(reactions, details) {
     const holder = new PIXI.Container();
     holder.position.set(250, 229);
@@ -17,7 +24,7 @@
     helmet.lineStyle(0);
     helmet.beginFill(0xeab3d0).drawEllipse(-36, 17, 9, 4).drawEllipse(36, 17, 9, 4).endFill();
     const pin = new PIXI.Graphics();
-    pin.beginFill(0xffebaa).drawStar(0, -56, 4, 12, 4, 0).endFill();
+    star(pin, 0, -56, 12, 4, 0xffebaa);
     const eyes = new PIXI.Graphics();
     holder.addChild(helmet, pin, eyes);
 
@@ -47,7 +54,7 @@
     art.lineStyle(2, 0x352639);
     art.beginFill(0xfceaf4).drawCircle(0, 0, 12).drawCircle(8 * side, 5, 5).endFill();
     art.lineStyle(0);
-    art.beginFill(0xdba6cf).drawStar(-side, -1, 4, 6, 2.5, 0).endFill();
+    star(art, -side, -1, 6, 2.5, 0xdba6cf);
     return art;
   }
 
@@ -72,5 +79,5 @@
     return canvas;
   }
 
-  window.defaultArt = { pilot, glove, mascot };
+  window.defaultArt = { pilot, glove, mascot, star };
 })();
