@@ -135,9 +135,6 @@
   }
 
   function shoeToe(ctx, boots, spec, index, position, amount) {
-    if (!boots.naturalWidth) return;
-    const fx = boots.naturalWidth / 1254;
-    const fy = boots.naturalHeight / 1254;
     const width = layout.toes[index];
     const x = lerp(position.topX, position.bottomX, .27);
     const y = lerp(position.topY, position.bottomY, .34);
@@ -148,8 +145,16 @@
     ctx.translate(x, y);
     ctx.rotate(-spec.direction * .075);
     ctx.scale(1, 1 - .09 * amount);
-    ctx.drawImage(boots, spec.atlasX * fx, 674 * fy, 246 * fx, 272 * fy,
-      -width / 2, -layout.toeHeight, width, layout.toeHeight);
+    if (boots.naturalWidth) {
+      const fx = boots.naturalWidth / 1254;
+      const fy = boots.naturalHeight / 1254;
+      ctx.drawImage(boots, spec.atlasX * fx, 674 * fy, 246 * fx, 272 * fy,
+        -width / 2, -layout.toeHeight, width, layout.toeHeight);
+    } else {
+      round(ctx, -width * .34, -41, width * .68, 32, 9, "#f9d9e9", "#42334f", 2);
+      round(ctx, -width * .39, -24, width * .78, 22, 10, "#fff3fa", "#42334f", 2);
+      round(ctx, -width * .25, -24, width * .50, 5, 2, spec.accent);
+    }
     ctx.restore();
   }
 
@@ -201,7 +206,7 @@
   window.makeLiveFootwell = async function makeLiveFootwell() {
     const boots = new Image();
     boots.src = "Art/aemeath-footwell-boots.png";
-    await boots.decode();
+    await boots.decode().catch(() => {});
 
     // Keep the A layout in stage coordinates while uploading only its occupied region.
     const bounds = { x: 120, y: 360, width: 260, height: 172 };

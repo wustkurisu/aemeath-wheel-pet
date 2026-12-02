@@ -230,7 +230,7 @@ internal sealed class PetWindow : Window
                     Close();
                 }
             };
-            web.Source = new Uri(preview ? "https://aemeath.local/index.html?v=14&preview" : "https://aemeath.local/index.html?v=14");
+            web.Source = new Uri(preview ? "https://aemeath.local/index.html?v=15&preview" : "https://aemeath.local/index.html?v=15");
             if (preview)
             {
                 await System.Threading.Tasks.Task.Delay(15000);

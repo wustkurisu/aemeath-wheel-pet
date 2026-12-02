@@ -264,7 +264,7 @@ function driverSuitArt() {
 
 function cockpitOrnaments(body, figurineTexture) {
   const holder = new PIXI.Container();
-  const atlas = body.textures[0].baseTexture;
+  const atlas = body.textures?.[0]?.baseTexture;
 
   function placeBadge(region, x, y, width, angle = 0) {
     const texture = new PIXI.Texture(atlas, new PIXI.Rectangle(...region));
@@ -276,9 +276,15 @@ function cockpitOrnaments(body, figurineTexture) {
     holder.addChild(badge);
   }
 
-  // Reuse the crystal flare and winged gold star from the original model atlas.
-  placeBadge([1758, 3478, 124, 127], 250, 420, 18);
-  placeBadge([846, 3430, 175, 94], 151, 377, 26, -10 * radians);
+  if (atlas) {
+    placeBadge([1758, 3478, 124, 127], 250, 420, 18);
+    placeBadge([846, 3430, 175, 94], 151, 377, 26, -10 * radians);
+  } else {
+    const badges = new PIXI.Graphics();
+    badges.beginFill(0xd9bbef).drawStar(250, 420, 4, 9, 4, 0).endFill();
+    badges.beginFill(0xffdc94).drawStar(151, 377, 4, 9, 3, 0).endFill();
+    holder.addChild(badges);
+  }
 
   const figurineStand = new PIXI.Graphics();
   figurineStand.lineStyle(1.4, 0x292037);
@@ -415,6 +421,42 @@ function configureModel(pet, state) {
   });
 }
 
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.onload = resolve;
+    script.onerror = () => reject(new Error(`Unable to load ${src}`));
+    script.src = src;
+    document.head.append(script);
+  });
+}
+
+async function loadDriver(state) {
+  try {
+    const modelPath = "Model/cat.model3.json";
+    const entry = await fetch(modelPath);
+    if (entry.ok) {
+      await loadScript("vendor/live2dcubismcore.min.js");
+      await loadScript("vendor/pixi-live2d.min.js");
+      const { config, Live2DModel } = PIXI.live2d;
+      config.logLevel = config.LOG_LEVEL_WARNING;
+      config.sound = false;
+      const body = await Live2DModel.from(modelPath, { autoInteract: false, autoUpdate: false });
+      configureModel(body, state);
+      return { body, update: (_, deltaMS) => body.update(deltaMS) };
+    }
+  } catch (error) {
+    console.warn("Local model could not load", error);
+  }
+  return defaultArt.pilot(reactions, details);
+}
+
+async function loadFigurine() {
+  const image = new Image();
+  image.src = "Art/aemeath-little-aemeath.png";
+  return PIXI.Texture.from(await image.decode().then(() => image, () => defaultArt.mascot()));
+}
+
 async function start() {
   const app = new PIXI.Application({
     width: size, height: size, resolution: 1.5, autoDensity: false, backgroundAlpha: 0,
@@ -422,19 +464,17 @@ async function start() {
   });
   PIXI.Ticker.shared.autoStart = false;
   PIXI.Ticker.shared.stop();
-  PIXI.live2d.config.logLevel = PIXI.live2d.config.LOG_LEVEL_WARNING;
-  PIXI.live2d.config.sound = false;
   document.body.append(app.view);
   const state = { wheelAngle: 0, steering: 0, lean: 0, gas: 0, brake: 0,
     shiftDown: 0, shiftUp: 0, dt: .016 };
-  const modelOptions = { autoInteract: false, autoUpdate: false };
-  const [body, footwell, gloves, companion, figurineTexture] = await Promise.all([
-    PIXI.live2d.Live2DModel.from("Model/cat.model3.json", modelOptions),
+  const [pilot, footwell, gloves, companion, figurineTexture] = await Promise.all([
+    loadDriver(state),
     window.makeLiveFootwell(),
     window.makeDrivingGloves(),
     window.makePixelCompanion({ preview }),
-    PIXI.Texture.fromURL("Art/aemeath-little-aemeath.png")
+    loadFigurine()
   ]);
+  const { body } = pilot;
   const cockpit = new PIXI.Container();
   const seat = seatArt();
   const { layer: suitLayer, suit } = driverSuitArt();
@@ -444,7 +484,6 @@ async function start() {
   const { holder: ornaments, figurine } = cockpitOrnaments(body, figurineTexture);
   const accents = driverDetailArt();
   const shifter = shiftArt();
-  configureModel(body, state);
   driver.addChild(body);
   cockpit.addChild(seat, driver, suitLayer, shifter.holder);
   const wheel = wheelArt(cockpit);
@@ -483,7 +522,7 @@ async function start() {
       figurine.rotation = poke > 0 ? .14 * poke * Math.sin(22 * details.age("poke")) : 0;
       accents.update(details, state.lean);
     }
-    body.update(app.ticker.deltaMS);
+    pilot.update(state, app.ticker.deltaMS);
     const angle = state.wheelAngle;
     const rpmLights = rpmLightCount(input.engineRpm, input.engineMaxRpm);
     const current = `${angle}:${state.gas}:${state.brake}:${reactions.smile}:${rpmLights}`;

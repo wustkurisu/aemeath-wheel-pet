@@ -8,6 +8,9 @@
     <Nullable>enable</Nullable>
     <RestoreSources>$(MSBuildProjectDirectory)\Dependencies\Packages</RestoreSources>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(IncludePrivateArt)' == 'false'">
+    <PrivateWebFiles>Web\Model\**\*;Web\Art\**\*;Web\vendor\**\*</PrivateWebFiles>
+  </PropertyGroup>
   <ItemGroup>
     <Reference Include="Microsoft.Web.WebView2.Core" HintPath="Dependencies\Microsoft.Web.WebView2.Core.dll" />
     <Reference Include="Microsoft.Web.WebView2.Wpf" HintPath="Dependencies\Microsoft.Web.WebView2.Wpf.dll" />
@@ -15,6 +18,8 @@
     <Content Include="..\SDL3.dll" Link="SDL3.dll" CopyToOutputDirectory="PreserveNewest"
              Condition="Exists('..\SDL3.dll')" />
     <Content Include="Dependencies\LICENSE.txt" Link="Licenses\WebView2.txt" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="Web\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Web\**\*" Exclude="$(PrivateWebFiles)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Web\vendor\pixi.min.js;Web\vendor\PIXI-LICENSE.txt;Web\vendor\SDL-LICENSE.txt"
+             Condition="'$(IncludePrivateArt)' == 'false'" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

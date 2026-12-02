@@ -52,13 +52,13 @@
   }
 
   window.makePixelCompanion = async function makePixelCompanion({ preview = false } = {}) {
-    const art = await loadArt();
+    const art = await loadArt().catch(() => defaultArt.mascot());
     const texture = PIXI.Texture.from(art);
     texture.baseTexture.scaleMode = PIXI.SCALE_MODES.NEAREST;
     const sprite = new PIXI.Sprite(texture);
     sprite.anchor.set(.5);
     sprite.roundPixels = true;
-    const longest = Math.max(art.naturalWidth, art.naturalHeight);
+    const longest = Math.max(art.width, art.height);
     const scale = longest <= 46 ? Math.floor(46 / longest) : 46 / longest;
     sprite.scale.set(scale);
 

@@ -64,8 +64,9 @@
   }
 
   window.makeDrivingGloves = async function makeDrivingGloves() {
-    const illustration = await loadIllustration();
-    const [left, right] = mittenArt.map(art => drawMitten(illustration, art));
+    const illustration = await loadIllustration().catch(() => null);
+    const [left, right] = illustration ? mittenArt.map(art => drawMitten(illustration, art))
+      : [defaultArt.glove(-1), defaultArt.glove(1)];
     const holder = new PIXI.Container();
     holder.addChild(left, right);
 
