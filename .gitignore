@@ -1,0 +1,10 @@
+.dotnet/
+.nuget/
+bin/
+obj/
+运行/
+/Data/
+/Dependencies/
+/Web/Model/
+/Web/Art/
+/Web/vendor/
