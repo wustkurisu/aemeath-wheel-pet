@@ -2,15 +2,27 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.IO.MemoryMappedFiles;
+using System.Text;
+using System.Globalization;
 
 namespace AemeathWheelPet;
 
-internal readonly record struct DrivingTelemetry(int Current, int Maximum, double? SpeedKmh, bool? WheelsUnloaded);
+internal readonly record struct StageSample(string Track, string Car, double Length, int Ms, double Position,
+    double Speed, double Gas, double Brake, double Steer, int Gear, int Rpm)
+{
+    internal double[] Point(double origin, int elapsed) => new double[] {
+        Math.Round(Position-origin,2), elapsed, Math.Round(Speed,1), Math.Round(100*Gas,1),
+        Math.Round(100*Brake,1), Math.Round(Steer,4), Gear, Rpm
+    };
+}
+
+internal readonly record struct DrivingTelemetry(int? Current, int? Maximum, double? SpeedKmh, bool? WheelsUnloaded, int? Gear);
 
 internal sealed class AssettoTelemetry : IDisposable
 {
     // These games share the acpmf mapping names and the first physics/graphics fields.
     private const int PacketIdOffset = 0;
+    private const int GearOffset = 16;
     private const int CurrentRpmOffset = 20;
     private const int SpeedOffset = 28;
     private const int WheelLoadsOffset = 72;
@@ -37,6 +49,29 @@ internal sealed class AssettoTelemetry : IDisposable
     private long? lastAdvance;
 
     internal string Status { get; private set; } = Waiting;
+
+    // ACR publishes the stage clock as a UTF-16 string; the numeric AC timer can remain zero.
+    private readonly byte[] clock = new byte[30];
+    private readonly byte[] names = new byte[132];
+    internal StageSample? ReadStage()
+    {
+        if (Read() is not { SpeedKmh: double speed, Gear: int gear, Current: int rpm }
+            || !session.Rally || graphics is null || specs is null || physics is null) return null;
+        int id = graphics.ReadInt32(0);
+        graphics.ReadArray(12, clock, 0, clock.Length);
+        if (!TimeSpan.TryParseExact(Encoding.Unicode.GetString(clock).Split('\0')[0],
+            @"mm\:ss\.fff", CultureInfo.InvariantCulture, out var t)) return null;
+        float distance = graphics.ReadSingle(156);
+        float gas = physics.ReadSingle(4), brake = physics.ReadSingle(8), steer = physics.ReadSingle(24);
+        specs.ReadArray(68, names, 0, names.Length);
+        string car = Encoding.Unicode.GetString(names, 0, 66).Split('\0')[0].Trim();
+        string track = Encoding.Unicode.GetString(names, 66, 66).Split('\0')[0].Trim();
+        float length = specs.ReadSingle(520);
+        if (graphics.ReadInt32(0) != id || car == "" || track == "" ||
+            !float.IsFinite(distance) || !float.IsFinite(steer) || !float.IsFinite(length) ||
+            gas is not (>= 0 and <= 1.01f) || brake is not (>= 0 and <= 1.01f)) return null;
+        return new StageSample(track, car, length, (int)t.TotalMilliseconds, distance, speed, gas, brake, steer, gear, rpm);
+    }
 
     internal DrivingTelemetry? Read()
     {
@@ -71,14 +106,14 @@ internal sealed class AssettoTelemetry : IDisposable
             Status = $"{session.Name} · 等待实时数据";
             return null;
         }
-        if (!ValidMaximum(maximum) || rpm < 0 || rpm > maximum * 1.5)
-        {
-            Status = $"{session.Name} · 等待车辆转速";
-            return null;
-        }
-        Status = session.Name;
+        bool validRpm = ValidMaximum(maximum) && rpm >= 0 && rpm <= maximum * 1.5;
+        Status = validRpm ? session.Name : $"{session.Name} · 等待车辆转速";
+        // Shared memory encodes reverse as 0, neutral as 1, and first as 2.
+        int rawGear = physics.ReadInt32(GearOffset);
+        int? gear = rawGear is >= 0 and <= 9 ? rawGear - 1 : null;
         float speed = physics.ReadSingle(SpeedOffset);
-        return new DrivingTelemetry(rpm, maximum, speed is >= 0 and <= 1000 ? speed : null, ReadWheelLoads(physics));
+        return new DrivingTelemetry(validRpm ? rpm : null, validRpm ? maximum : null,
+            speed is >= 0 and <= 1000 ? speed : null, ReadWheelLoads(physics), gear);
     }
 
     private void Discover()
@@ -115,8 +150,8 @@ internal sealed class AssettoTelemetry : IDisposable
             int physicsLength = session.Rally ? RallyCurrentMaxRpmOffset + sizeof(int)
                 : WheelLoadsOffset + WheelCount * sizeof(float);
             physics = OpenPage("physics", physicsLength);
-            graphics = OpenPage("graphics", GraphicsStatusOffset + sizeof(int));
-            specs = OpenPage("static", StaticMaxRpmOffset + sizeof(int));
+            graphics = OpenPage("graphics", session.Rally ? 160 : GraphicsStatusOffset + sizeof(int));
+            specs = OpenPage("static", session.Rally ? 524 : StaticMaxRpmOffset + sizeof(int));
         }
         catch (FileNotFoundException)
         {

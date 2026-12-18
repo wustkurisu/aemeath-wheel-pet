@@ -70,6 +70,7 @@ internal sealed class PetWindow : Window
 
     private readonly Inputs inputs = new();
     private AssettoTelemetry? telemetry;
+    private readonly RallyCoach coach = new(Path.Combine(Data, "Coach"));
     private readonly WebView2CompositionControl web = new()
     {
         DefaultBackgroundColor = System.Drawing.Color.Transparent,
@@ -297,6 +298,53 @@ internal sealed class PetWindow : Window
         menu.Items.Add("方向盘转角…", null, (_, _) => SetSteeringRange());
         menu.Items.Add("校准方向盘和踏板…", null, (_, _) => Calibrate());
         menu.Items.Add("游戏转速…", null, (_, _) => ShowRpmTelemetrySettings());
+        var record = new Forms.ToolStripMenuItem("记录 ACR 赛段");
+        var status = new Forms.ToolStripMenuItem { Enabled = false };
+        var car = new Forms.ToolStripMenuItem();
+        void ShowCar(string name, string tip) =>
+            tray.ShowBalloonTip(6000, name, tip, Forms.ToolTipIcon.Info);
+        coach.CarAtStart += ShowCar;
+        car.Click += (_, _) =>
+        {
+            if (coach.Model.Name is string name)
+                ShowCar(name + " · " + coach.Model.Guide.Drive, coach.Model.Guide.Practice);
+        };
+        record.Click += (_, _) => coach.Toggle();
+        menu.Opening += (_, _) => {
+            record.Checked = coach.Enabled;
+            status.Text = coach.Status;
+            car.Visible = coach.Enabled && coach.Model.Name != null;
+            car.Text = $"{coach.Model.Name} · {coach.Model.Guide.Drive}　过弯提示";
+            car.ToolTipText = coach.Model.Guide.Tip;
+        };
+        menu.Items.Add(record);
+        menu.Items.Add(status);
+        menu.Items.Add(car);
+        menu.Items.Add("车手参考库 · 收录单趟…", null, (_, _) =>
+        {
+            using var picker = new Forms.OpenFileDialog {
+                Filter = "爱弥斯单趟记录 (*.json)|*.json", Title = "收录车手参考记录", RestoreDirectory = true
+            };
+            if (picker.ShowDialog()!=Forms.DialogResult.OK) return;
+            try { MessageBox.Show(coach.Import(picker.FileName), "车手参考库"); }
+            catch (Exception ex) when (ex is InvalidDataException or JsonException or IOException or UnauthorizedAccessException)
+            {
+                MessageBox.Show(ex is JsonException ? "文件不是可用的单趟遥测 JSON。" : ex.Message, "未能收录");
+            }
+        });
+        menu.Items.Add("拉力教练 · 打开复盘…", null, (_, _) =>
+        {
+            try
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(coach.Report())
+                    { UseShellExecute = true });
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+            {
+                tray.ShowBalloonTip(3000, "复盘未打开", ex.Message, Forms.ToolTipIcon.Warning);
+            }
+        });
+        menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add("桌宠缩放…", null, (_, _) => ShowZoomSettings());
         menu.Items.Add("放大", null, (_, _) => ResizePet(34));
         menu.Items.Add("缩小", null, (_, _) => ResizePet(-34));
@@ -472,6 +520,7 @@ internal sealed class PetWindow : Window
     {
         ready = false;
         timer.Stop();
+        coach.Dispose();
         Save();
         tray.Visible = false;
         tray.Dispose();

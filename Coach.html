@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>爱弥斯 · 拉力复盘</title>
+<style>
+*{box-sizing:border-box}body{background:#100f19;color:#f6f3fa;font:15px/1.6 "Segoe UI","Microsoft YaHei",sans-serif;margin:auto;max-width:1240px;padding:26px 4% 48px;font-variant-numeric:tabular-nums}
+header,section,.row{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}header{border-bottom:1px solid #373344;padding-bottom:14px}header b{display:inline-block;transform:skew(-15deg);background:#ffacca;height:15px;width:7px;box-shadow:10px 0 #ffacca,20px 0 #ffacca;margin-right:28px}h1,h2,p{margin:0}h1{font-size:32px;letter-spacing:-.5px;margin:18px 0 0}h2{font-size:18px}small,.muted,label{font-size:13px;color:#b4afc6}.pink,label:first-child{color:#ffacca}.blue,label+label{color:#86dfea}.good{color:#70e3b9}.lost{color:#ffb58a}section{margin:16px 0}label{flex:1;min-width:260px}select,button{font:inherit;cursor:pointer;color:#eeeaf5;background:#221f31;border:1px solid #494358;border-radius:8px;padding:8px}select{width:100%;display:block;margin-top:5px;font-size:14px}button:hover,button.on{background:#453249;border-color:#ffa3c6}article{padding:18px 22px;background:#1c1929;border:1px solid #343045;border-radius:14px;margin:16px 0}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.stats b{font-size:24px;display:block}.box{border-left:2px solid #494358;padding-left:14px}#advice{font-size:15px;margin-top:9px;line-height:1.9}#plot{width:100%;display:block;touch-action:pan-y;cursor:crosshair}#readout{font-family:Consolas,"Microsoft YaHei",monospace;min-height:54px;margin-top:10px}#bars{display:flex;gap:2px;margin:10px 0;flex-wrap:wrap}#bars button{position:relative;min-width:11px;height:52px;padding:0;flex:1;border:1px solid transparent;border-radius:3px}#bars i{position:absolute;left:8%;width:84%;border-radius:2px}#bars .on{border-color:white}table{border-collapse:collapse;white-space:nowrap;width:100%;font-size:14px}th,td{padding:8px 10px;text-align:right;border-bottom:1px solid #322f40}th:first-child,td:first-child{text-align:left}th{color:#bcb6d0;font-weight:400}tbody tr{cursor:pointer}tbody tr:hover,tr.selected{background:#392a40}.scroll{overflow:auto}footer{color:#aaa4bb;font-size:13px}#tooltip{font-size:14px}#empty{padding:48px 10px}button:disabled{opacity:.4}#heading{overflow-wrap:anywhere}
+@media(max-width:720px){.stats{grid-template-columns:1fr 1fr}.stats b{font-size:20px}article{padding:12px}body{padding:14px}h1{font-size:25px}label{min-width:100%}#readout{font-size:12px}}
+#lesson{background:linear-gradient(115deg,#2a2034,#191b2c);border-color:#503b59}
+#drive{font-weight:700;color:#ffb6d0}#drill{margin:8px 0 12px;max-width:68em}
+#corners{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}#corners button{font-size:13px;padding:5px 10px}
+#evidence{padding:10px 0 0}#lesson h2{font-size:16px}
+#feedback{border-top:2px solid #ffacca}
+#notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(265px,100%),1fr));gap:20px;margin:14px 0 10px}
+#notes button{text-align:left;padding:14px 16px;display:flex;flex-direction:column;gap:6px;line-height:1.7}
+#notes b{font-size:16px}#notes span{font-size:14px;color:#ddd7ec}#notes small{display:block;margin-top:auto;padding-top:3px}
+#library{margin:12px 0;color:#d2ccdf;font-size:14px}summary{cursor:pointer;color:#8de4e8}
+#library input{border-radius:7px;border:1px solid #494358;background:#14111f;color:#fff;padding:9px;min-width:0;max-width:100%;font:inherit}
+#library .row,#sourceLine{margin:9px 0}#sourceLine:empty{display:none}
+#library .row{justify-content:flex-start;gap:8px}#firstBrake{margin:8px 0;color:#a8e1eb}#fastest{font-size:14px}
+</style>
+<header><strong><b></b>爱弥斯　/　拉力教练</strong><small>ACR　 · 　本地复盘</small></header>
+<div id="empty" hidden><h2>从第一趟开始</h2><p>右键桌宠托盘图标，勾选「记录 ACR 赛段」，从起点发车。跑过 100 米后重新打开复盘即可查看。</p></div>
+<main hidden>
+<h1 id="heading"></h1><div id="car" class="muted"></div>
+<details id="library"><summary>车手参考库 · 导入对比 / 导出本趟</summary>
+<div class="row"><button id="importRun">临时对比 JSON</button><input hidden type="file" id="infile" accept=".json">
+<small>长期收录请右键桌宠托盘图标，选择「车手参考库 · 收录单趟」。</small></div>
+<div class="row"><input id="author" maxlength="40" aria-label="车手昵称" placeholder="车手昵称（可选）"><input id="weather" maxlength="80" aria-label="路况等备注" placeholder="天气、轮胎等（可选）"><button id="exportRun">导出本趟 JSON</button></div>
+<small>仅导出当前「本趟」的车名、赛段、驾驶数据和以上备注。文件保存到本地，无需联网。</small>
+<p id="notice" role="status"></p></details>
+<section><label>本趟<select id="current"></select></label><label>参考趟 · 同车同赛段<select id="reference"></select></label><button id="swap">交换两趟</button></section>
+<div id="sourceLine" class="blue"></div>
+<div class="stats" id="stats"></div>
+<article id="feedback"><div class="row"><h2>爱弥斯的赛后小课堂</h2><small id="noteRange"></small></div>
+<div id="notes"></div><small>点击建议查看动作曲线。转向百分比为游戏输入幅度。动作筛选基于本地规则，无法单凭输入判定失控或抓地力变化。</small>
+</article>
+<article id="lesson">
+<div class="row"><h2 id="drive"></h2><small>按车型匹配 · 仅供游戏练习</small></div>
+<p id="drill"></p>
+<small id="why"></small><div id="corners"></div><p id="evidence"></p>
+</article>
+<article><div class="row"><h2 id="focus"></h2><small id="hint"></small></div><p id="advice"></p>
+<div id="firstBrake"></div><p id="around" class="muted"></p><div id="bars"></div><div class="row"><small>每格 100 m · 点选查看</small><button id="fastest">找我这 100 米最快的一趟</button><small id="legend"></small></div><div id="fastNote" role="status" class="good"></div></article>
+<article><div class="row"><h2>驾驶数据 <small id="scope"></small></h2><div><button id="zoom">放大这一段</button> <button id="all">全程</button></div></div>
+<div id="readout"></div><canvas id="plot" height="365" tabindex="0" aria-label="按距离对比驾驶数据，左右方向键移动游标"></canvas>
+<small>滑动或点按查看同一位置的数据。转向显示游戏输入原值，0 为回正。</small></article>
+<article><div class="row"><h2>分段明细</h2><button id="sort">按损失排序</button></div>
+<div class="scroll"><table><thead><tr><th>距离 / m</th><th>本趟 / 秒</th><th>参考 / 秒</th><th>本段差 / 秒</th><th>末速 / km/h</th><th>最低速</th><th>刹车时间 / 秒</th></tr></thead><tbody id="splits"></tbody></table></div></article>
+</main>
+<footer>本页为本地快照，新增记录后从托盘重新打开。最多列出 32 条个人记录和 32 条近期收录的参考记录。采样和插值有误差，差距低于 0.10 秒按接近处理。天气、轮胎和罚时未校验。里程从发车点算起，取首次越过分界的时间，跳点或采样缺口标为「缺样」。<span id="warn"></span></footer>
+<script>
+'use strict';
+/*INPUT_COACH*/
+const runs=/*DATA*/[], skipped=/*SKIPPED*/0;
+const library=/*LIBRARY*/[];
+const $=id=>document.getElementById(id),fmt=n=>(n>0?'+':'')+n.toFixed(2),tone=n=>n>0?'lost':'good';
+const clock=ms=>Math.floor(ms/60000)+':'+((ms%60000)/1000).toFixed(3).padStart(6,'0');
+const end=r=>r.Points.reduce((m,p)=>Math.max(m,p[0]),0);
+const label=r=>r.Started.slice(5)+'　·　'+(end(r)/1000).toFixed(2)+' km　·　'+r.Track+' / '+r.Car;
+let a,b,N,rows,sel,lo,hi,cursor,sorted=false;
+function at(r,m){
+ let i=0,j=r.front.length-1;
+ while(i<j){const k=(i+j)>>1;if(r.front[k][0]<m)i=k+1;else j=k}
+ const p=r.front[i],q=r.front[Math.max(0,i-1)],f=p===q?1:(m-q[0])/(p[0]-q[0]);
+ return p.map((v,k)=>k===6?(f<.5?q[k]:v):q[k]+(v-q[k])*f)
+}
+function prepare(r){
+ r.front=[];r.bad=[];let last;
+ for(const p of r.Points){
+  if(last){const dt=p[1]-last[1];if(dt>500||dt<=0||Math.abs(p[0]-last[0])>4+dt*.105)
+   r.bad.push([Math.min(last[0],p[0]),Math.max(last[0],p[0])])}
+  if(!r.front.length||p[0]>r.front.at(-1)[0])r.front.push(p);
+  last=p;
+ }
+}
+function measure(r,x){
+ const start=at(r,x),stop=at(r,x+100);
+ let min=start[2],brake=0,coast=0,first=null,turn=0,power=0;
+ for(const p of r.Points){
+  if(p[1]<start[1])continue;if(p[1]>=stop[1])break;
+  min=Math.min(min,p[2]);if(p[4]>10&&first===null)first=p[0];
+ }
+ for(let i=1;i<r.Points.length;i++){
+  const p=r.Points[i-1],dt=Math.min(stop[1],r.Points[i][1])-Math.max(start[1],p[1]);
+  if(dt<=0)continue;
+  if(p[4]>10)brake+=dt;else if(p[3]<5)coast+=dt;
+  if(Math.abs(p[5])>=.45&&p[2]>=5&&p[2]<65){
+   turn+=dt;
+   if(p[3]>=50)power+=dt;
+  }
+ }
+ return {sec:(stop[1]-start[1])/1000,min:Math.round(Math.min(min,stop[2])),out:Math.round(stop[2]),brake:brake/1000,coast:coast/1000,first,turn,power,
+ bad:r.bad.some(([l,h])=>l<x+100&&h>=x)};
+}
+const matches=(r,s)=>r.Track===s.Track&&r.Car===s.Car&&Math.abs(r.Length-s.Length)<3&&Math.abs(r.Origin-s.Origin)<5;
+function choose(preferred){
+ a=runs[+$('current').value];const list=$('reference');list.replaceChildren();
+ const peers=runs.filter(r=>r!==a&&matches(r,a));
+ peers.sort((x,y)=>Math.min(end(y),end(a))-Math.min(end(x),end(a)));
+ for(const r of peers)list.add(new Option(label(r),runs.indexOf(r)));
+ list.add(new Option('单趟分析','-1'));
+ library.forEach((r,i)=>{
+  if(matches(r,a))list.add(new Option('车手 · '+r.Driver+' · '+(end(r)/1000).toFixed(2)+' km · '+clock(r.Points.at(-1)[1])+' '+r.Conditions,'lib'+i))
+ });
+ if(typeof preferred==='string')list.value=preferred;
+ render()
+}
+function render(){
+ const id=$('reference').value,external=id.startsWith('lib');
+ b=external?library[Number(id.slice(3))]:runs[+id];$('swap').disabled=!b||external;
+ $('sourceLine').textContent=external?'外部参考 · '+b.Driver+'　'+(b.Conditions||'路况未注明')+'　仅对比共同里程，未核验成绩或游戏版本。':'';
+ $('heading').textContent=a.Track;$('car').textContent=a.Car+'　/　'+(b?'已按发车里程对齐':'再跑一次相同赛段和车型即可对比');
+ N=Math.floor(Math.min(end(a),b?end(b):Infinity)/100)*100;
+ const ta=at(a,N)[1],tb=b?at(b,N)[1]:0,dt=(ta-tb)/1000;
+ rows=[];
+ for(let x=0;x<N;x+=100){
+  let u=measure(a,x),v=b&&measure(b,x);
+  rows.push({x,u,v,d:v?u.sec-v.sec:0,bad:u.bad||v?.bad})
+ }
+ const gaps=rows.some(s=>s.bad);
+ const cards=[[b?'共同里程':'分析里程',(N/1000).toFixed(2)+' km'],['本趟用时',clock(ta),'pink'],[b?'参考用时':'平均车速',b?clock(tb):Math.round(N*3600/ta)+' km/h','blue'],[b?'累计差值':'最高车速',b?(gaps?'含缺样':fmt(dt)+' s'):Math.round(a.Points.reduce((m,p)=>p[0]<=N?Math.max(m,p[2]):m,0))+' km/h',b&&!gaps?tone(dt):'']];
+ $('stats').innerHTML=cards.map(([k,v,c])=>'<div class="box"><small>'+k+'</small><b class="'+(c||'')+'">'+v+'</b></div>').join('');
+ $('legend').innerHTML=b?'<span class="lost">上方慢</span>　<span class="good">下方快</span>　灰色缺样':'柱高为每段用时';
+ const max=Math.max(.1,...rows.filter(r=>!r.bad).map(r=>b?Math.abs(r.d):r.u.sec));
+ $('bars').replaceChildren();
+ rows.forEach((r,i)=>{
+  let el=document.createElement('button');el.title=r.x+'–'+(r.x+100)+' m · '+(r.bad?'缺样':(b?fmt(r.d):r.u.sec.toFixed(2))+' 秒');
+  el.setAttribute('aria-label',el.title);
+  el.innerHTML='<i style="background:'+(r.bad?'#736f84':!b?'#ffacca':r.d>0?'#ffb58a':'#70e3b9')+';'+(b&&r.d<0?'top:50%':b?'bottom:50%':'bottom:0')+';height:'+(r.bad?8:Math.max(3,(b?Math.abs(r.d)*49:r.u.sec*100)/max))+'%"></i>';
+  el.onclick=()=>select(i,true);$('bars').append(el)
+ });
+ const valid=rows.filter(r=>!r.bad);
+ $('drive').textContent=a.Car+'　·　'+a.Guide.Drive;
+ $('drill').textContent=a.Guide.Practice;
+ const candidates=valid.filter(r=>Math.max(r.u.turn,r.v?.turn||0)>=350);
+ $('why').textContent=candidates.length?'急弯练习 · 按低速大幅转向筛选，含可能的救车动作。点选放大前后 100 米。':'本次分析范围内没有持续的低速大幅转向。';
+ $('corners').replaceChildren();
+ for(const r of candidates){
+  const btn=document.createElement('button');btn.dataset.x=r.x;btn.textContent=r.x+'–'+(r.x+100)+' m';
+  btn.onclick=()=>select(rows.indexOf(r),true);$('corners').append(btn)
+ }
+ const best=(candidates.length?candidates:valid).sort((r,s)=>b?Math.abs(s.d)-Math.abs(r.d):s.u.turn-r.u.turn)[0]||rows[0];
+ $('sort').disabled=!b;sorted=false;lo=0;hi=N;select(rows.indexOf(best),false);
+ showNotes()
+}
+function showNotes(){
+ const items=coachingNotes(a,runs,N,b,rows);
+ $('noteRange').textContent=(b?'共同路段':'本趟')+' · 前 '+(N/1000).toFixed(2)+' km';
+ $('notes').replaceChildren();
+ if(!items.length)$('notes').textContent='这段没有筛出足够明确的动作。可选择单趟分析，查看更长的记录。';
+ for(const e of items){
+  const card=document.createElement('button');card.dataset.kind=e.type;
+  const label=document.createElement('strong'),title=document.createElement('b');
+  label.className=e.type==='blend'?'good':e.type==='change'?'blue':'pink';
+  const other=e.type==='change';
+  label.textContent=Math.round(e.m)+' m　·　'+(other?'参考趟 ':'本趟 ')+clock(e.ms);
+  title.textContent=e.title;
+  const body=document.createElement('span'),action=document.createElement('span'),foot=document.createElement('small');
+  body.textContent=e.evidence;
+  action.textContent=e.drill;
+  foot.textContent=(e.repeat?'此前同车同赛段 '+e.available+' 趟中有 '+e.repeat+' 趟也出现过　':'')+'查看曲线 ↗';
+  card.append(label,title,body,action,foot);
+  card.onclick=()=>{
+   select(Math.floor(e.m/100),false);
+   lo=Math.max(0,Math.floor(e.m)-25);hi=Math.min(N,Math.ceil(e.to)+25);cursor=e.m;draw();
+   $('scope').scrollIntoView({block:'center'});
+  };
+  $('notes').append(card);
+ }
+}
+function table(){
+ $('sort').textContent=sorted?'按距离排序':'按损失排序';
+ const list=sorted?[...rows].sort((r,s)=>(+!!r.bad)-(+!!s.bad)||s.d-r.d):rows;
+ $('splits').replaceChildren();
+ for(const r of list){
+  const el=document.createElement('tr'),{x,u,v,d,bad}=r;
+  if(r===sel)el.className='selected';
+  const pair=k=>'<span class="pink">'+u[k].toFixed(k==='brake'?2:0)+'</span>'+(v?' / <span class="blue">'+v[k].toFixed(k==='brake'?2:0)+'</span>':'');
+  el.innerHTML='<td>'+x+'–'+(x+100)+'</td>'+(bad?'<td colspan="6">缺样 · 跳过比较</td>':[u.sec.toFixed(2),v?v.sec.toFixed(2):'—',v?'<span class="'+tone(d)+'">'+fmt(d)+'</span>':'—',pair('out'),pair('min'),pair('brake')].map(s=>'<td>'+s+'</td>').join(''));
+  el.onclick=()=>{select(rows.indexOf(r),true);$('focus').scrollIntoView({block:'center'})};$('splits').append(el)
+ }
+}
+function select(i,zoom){
+ sel=rows[i];let {u,v,x,d,bad}=sel;cursor=x+100;
+ $('fastNote').textContent='';
+ const brakeText=m=>m===null?'未超过 10%':m<x+3?'起段时已在刹车':Math.round(m)+' m';
+ $('firstBrake').textContent=bad||!v?'':'本段首次刹车超过 10%　我 '+brakeText(u.first)+'　／　参考 '+brakeText(v.first)+
+  '　·　末速差 '+fmt(u.out-v.out)+' km/h';
+ const turning=Math.max(u.turn,v?.turn||0)>=350&&!bad;
+ for(const btn of $('corners').children)btn.classList.toggle('on',Number(btn.dataset.x)===x);
+ $('evidence').hidden=!turning;
+ if(turning){
+  const mid=x+50,va=at(a,mid)[2],vb=b?at(b,mid)[2]:null;
+  let tip=mid+' 米处，本趟 '+Math.round(va)+' km/h';
+  if(v){
+   tip+='，参考趟 '+Math.round(vb)+' km/h。';
+   if((va-vb)*d>0&&Math.abs(va-vb)>6&&Math.abs(d)>.2){
+    tip+='速度较低的那趟通过这 100 米反而快了 '+Math.abs(d).toFixed(2)+' 秒。下一趟先复现它的减速节奏，别急着追中途车速。';
+   }else tip+='两趟最低速度分别为 '+u.min+' 和 '+v.min+' km/h。';
+  }else tip+='，最低 '+u.min+' km/h。';
+  if(u.power>=300&&a.Guide.Drive.includes('RWD'))tip+='大幅转向时油门达到一半以上共 '+(u.power/1000).toFixed(1)+' 秒。若车尾外摆，试着把这段加速推迟到回正时。';
+  $('evidence').textContent=tip;
+ }
+ $('focus').textContent=x+'–'+(x+100)+' m　'+(bad?'缺样':v?(Math.abs(d)<.1?'用时接近 · 相差 ':d>0?'慢 ':'快 ')+Math.abs(d).toFixed(2)+' 秒':u.sec.toFixed(2)+' 秒');
+ $('around').textContent='';
+ if(v&&i>0&&i+1<rows.length&&rows.slice(i-1,i+2).every(r=>!r.bad)){
+  const span=r=>(at(r,x+200)[1]-at(r,x-100)[1])/1000;
+  const ta=span(a),tb=span(b);
+  $('around').textContent='连看 '+(x-100)+'–'+(x+200)+' 米　我 '+ta.toFixed(2)+' 秒　参考 '+tb.toFixed(2)+' 秒　'+
+    (Math.abs(ta-tb)<.1?'用时接近':(ta>tb?'我慢 ':'我快 ')+Math.abs(ta-tb).toFixed(2)+' 秒');
+ }
+ $('hint').textContent=v?'本趟 / 参考趟':'单趟数据';
+ const [slow,fast]=d>=0?[u,v]:[v,u];
+ let note='本段最低 '+u.min+' km/h，末速 '+u.out+' km/h。';
+ if(v){
+  note='本趟末速 '+u.out+' km/h，参考趟 '+v.out+' km/h。';
+  const next=rows[i+1];
+  if(next&&!next.bad&&d*next.d<0&&Math.abs(next.d)>Math.abs(d)+.35){
+    const both=d+next.d;
+    note+='把下一段也算上，'+x+'–'+(x+200)+' 米本趟反而'+(both<0?'快 ':'慢 ')+Math.abs(both).toFixed(2)+' 秒。';
+    if(Math.min(next.u.min,next.v.min)<4)note+='其中一趟在下一段几乎停住。先练连续通过这两段，再考虑提高入弯速度。';
+    else note+='用连续两段的总时间判断这次减速是否划算。';
+  }
+  else if(slow.min<8)note+='较慢的一趟最低降到了 '+slow.min+' km/h。回看低速点之前的油门和转向，先练连续通过，别急着推迟刹车。';
+  else if(slow.coast-fast.coast>.35)note+='较慢的一趟多滑行了 '+(slow.coast-fast.coast).toFixed(2)+' 秒。检查能否在车头对准出口后更早平稳加油。';
+  else if(fast.out-slow.out>6)note+='较快的一趟末速更高。把前 100 米一起看，试着在入弯前完成主要减速，出弯时逐渐回正给油。';
+  else if(slow.brake-fast.brake>.25)note+='较慢的一趟多刹了 '+(slow.brake-fast.brake).toFixed(2)+' 秒。回看是否有多余的第二次制动。';
+  else note+='对照上一段的末速和这一段的最低速，找出差距从哪里开始。';
+ }
+ $('advice').textContent=bad?'遥测有跳点或中断，这段不作判断。':note;
+ [...$('bars').children].forEach((e,k)=>e.classList.toggle('on',k===i));table();
+ if(zoom){lo=Math.max(0,x-100);hi=Math.min(N,x+200)}draw()
+}
+function draw(){
+ if(!a)return;
+ const c=$('plot'),ctx=c.getContext('2d'),w=c.clientWidth,h=365,ratio=window.devicePixelRatio||1;
+ c.width=w*ratio;c.height=h*ratio;c.style.height=h+'px';ctx.scale(ratio,ratio);
+ const X=m=>66+(w-82)*(m-lo)/(hi-lo);
+ ctx.font='12px Segoe UI,Microsoft YaHei';ctx.fillStyle='#ffffff09';ctx.fillRect(X(sel.x),8,X(sel.x+100)-X(sel.x),329);
+ const vmax=Math.max(100,...[a,b].filter(Boolean).map(r=>Math.ceil(r.Points.reduce((m,p)=>Math.max(m,p[2]),0)/20)*20));
+ for(const [k,label,y,height,max] of [[2,'km/h',12,118,vmax],[3,'油门 %',148,53,100],[4,'刹车 %',216,53,100],[5,'转向',282,54,1]]){
+  ctx.fillStyle='#b4afc6';ctx.fillText(k===5?'+1':max,1,y+8);ctx.fillText(label,1,y+height/2+4);ctx.fillText(k===5?'−1':'0',1,y+height);
+  ctx.fillStyle='#423b51';for(let j=0;j<=2;j++)ctx.fillRect(66,y+j*height/2,w-82,1);
+  for(const r of [b,a].filter(Boolean)){
+   ctx.strokeStyle=r===a?'#ffacca':'#86dfea';ctx.lineWidth=1.7;ctx.beginPath();let move=true,prev;
+   for(const p of r.front){
+    if(p[0]<lo||p[0]>hi)continue;
+    let yy=y+height*(1-(k===5?(1+Math.max(-1,Math.min(1,p[k])))/2:p[k]/max));
+    if(move||p[1]-prev[1]>500||p[0]-prev[0]>25)ctx.moveTo(X(p[0]),yy);else ctx.lineTo(X(p[0]),yy);
+    move=false;prev=p
+   }ctx.stroke()
+  }
+ }
+ ctx.fillStyle='#b4afc6';ctx.textAlign='center';const marks=w<550?3:6;
+ for(let i=0;i<=marks;i++){const m=lo+(hi-lo)*i/marks;ctx.fillText(Math.round(m),X(m),356)}
+ ctx.fillStyle='#fff9';ctx.fillRect(X(cursor),8,1,329);
+ $('scope').textContent=lo+'–'+hi+' m';
+ $('readout').innerHTML=[a,b].filter(Boolean).map(r=>{
+ const [m,t,s,g,br,st,gear,rpm]=at(r,cursor);
+ return '<div class="'+(r===a?'pink':'blue')+'">'+(r===a?'本趟':'参考')+'　'+Math.round(cursor)+' m　'+clock(t)+'　'+Math.round(s)+' km/h　'+(gear===-1?'R':gear||'N')+' 挡　'+rpm.toFixed(0)+' rpm　油 '+Math.round(g)+'%　刹 '+Math.round(br)+'%　转向 '+st.toFixed(2)+'</div>'
+ }).join('')
+}
+$('plot').onpointermove=$('plot').onpointerdown=e=>{cursor=lo+(hi-lo)*Math.min(1,Math.max(0,(e.offsetX-66)/($('plot').clientWidth-82)));draw()};
+$('plot').onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){cursor=Math.max(lo,Math.min(hi,cursor+(e.key==='ArrowLeft'?-5:5)));draw()}};
+$('fastest').onclick=()=>{
+ const x=sel.x, pool=runs.filter(r=>matches(a,r)&&end(r)>=x+100).map(r=>({r,s:measure(r,x)}))
+  .filter(({s})=>!s.bad).sort((l,r)=>l.s.sec-r.s.sec);
+ if(!pool.length||pool.every(k=>k.r===a)){$('fastNote').textContent='这 100 米还没有其他有效的本人记录。';return}
+ const winner=pool[0],own=winner.r===a;
+ const ref=own?pool[1]:winner;
+ if(sel.u.bad){$('fastNote').textContent='本趟该段缺样，不能可靠比较。';return}
+ $('reference').value=String(runs.indexOf(ref.r));render();select(x/100,true);
+ $('fastNote').textContent='本人 '+pool.length+' 趟有效记录中，'+(own?'本趟用时最短，已选第二趟作参考。':'已选用时最短的作参考。')+
+   '最短用时 '+winner.s.sec.toFixed(2)+' 秒。'+(Math.abs(sel.d)<.1?'两趟很接近，优先看前后路段。':'也看看前后两段，确认出弯有没有亏时间。');
+};
+$('exportRun').onclick=()=>{
+ const {Track,Car,Length,Origin,Points}=a;
+ const data={Format:'Aemeath.ACR.1',Driver:$('author').value.trim()||'未署名',Conditions:$('weather').value.trim(),Track,Car,Length,Origin,Points};
+ const link=document.createElement('a');
+ link.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
+ link.download='ACR-'+a.Started.replace(/[^0-9]/g,'').slice(-6)+'-'+Math.round(end(a))+'m.json';
+ link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+ $('notice').textContent='已请求保存单趟文件。只需分享这个 JSON，完整复盘页含有其他驾驶记录。'
+};
+$('importRun').onclick=()=>$('infile').click();
+function readDrive(r){
+ if(!r||typeof r!=='object'||(r.Format!=null&&r.Format!=='Aemeath.ACR.1')||
+   typeof r.Track!=='string'||!r.Track.trim()||r.Track.length>80||typeof r.Car!=='string'||!r.Car.trim()||r.Car.length>80||
+   !Number.isInteger(r.Length)||r.Length<100||r.Length>100000||!Number.isFinite(r.Origin)||Math.abs(r.Origin)>100000||
+   !Array.isArray(r.Points)||r.Points.length<10||r.Points.length>60000)return null;
+ let prev=-1;
+ for(const p of r.Points){
+  if(!Array.isArray(p)||p.length!==8||!p.every(Number.isFinite)||p[1]<=prev||p[1]>7200000||
+    p[0]<-1000||p[0]>r.Length+200||p[2]<0||p[2]>600||p[3]<0||p[3]>101||p[4]<0||p[4]>101||
+    Math.abs(p[5])>1.01||!Number.isInteger(p[6])||p[6]<-1||p[6]>8||p[7]<0||p[7]>100000)return null;
+  prev=p[1];
+ }
+ if(r.Points[0][0]!==0||r.Points[0][1]!==0||end(r)<100)return null;
+ const {Track,Car,Length,Origin,Points}=r;
+ return {Track,Car,Length,Origin,Points,Driver:typeof r.Driver==='string'&&r.Driver.trim()?r.Driver.trim().slice(0,40):'未署名',
+   Conditions:typeof r.Conditions==='string'?r.Conditions.trim().slice(0,80):''}
+}
+$('infile').onchange=async e=>{
+ const file=e.target.files[0];e.target.value='';if(!file)return;
+ const msg=$('notice');let r;
+ try{if(file.size<=4194304)r=readDrive(JSON.parse(await file.text()))}catch{}
+ if(!r){msg.textContent='文件无效。请选择从起点记录至少 100 米的爱弥斯单趟 JSON，最大 4 MB。';return}
+ const own=matches(a,r)?a:runs.find(s=>matches(s,r));
+ if(!own){msg.textContent='没有匹配的本人记录。需要相同车型、赛段和起点。文件为 '+r.Track+' / '+r.Car;return}
+ const key=JSON.stringify(r.Points);
+ if(JSON.stringify(own.Points)===key){msg.textContent='文件和当前本趟相同，请选另一趟后再对比。';return}
+ let i=library.findIndex(s=>matches(s,r)&&JSON.stringify(s.Points)===key);
+ if(i<0){prepare(r);i=library.push(r)-1}
+ $('current').value=String(runs.indexOf(own));choose('lib'+i);
+ msg.textContent='已临时加载。关闭页面后不会保留，长期收录可用桌宠托盘菜单。'
+};
+library.forEach(prepare);
+$('current').onchange=choose;$('reference').onchange=render;
+$('swap').onclick=()=>{const n=runs.indexOf(a);$('current').value=runs.indexOf(b);choose();$('reference').value=n;render()};
+$('all').onclick=()=>{lo=0;hi=N;draw()};$('zoom').onclick=()=>select(rows.indexOf(sel),true);
+$('sort').onclick=()=>{sorted=!sorted;table()};
+window.onresize=draw;
+if(skipped)$('warn').textContent=' 已跳过 '+skipped+' 份损坏的记录。';
+if(!runs.length)$('empty').hidden=false;
+else{$('current').replaceChildren();runs.forEach((r,i)=>{prepare(r);$('current').add(new Option(label(r),i))});document.querySelector('main').hidden=false;choose()}
+</script></html>
